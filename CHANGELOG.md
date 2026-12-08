@@ -4,6 +4,8 @@ All notable changes to `gsd-for-omp` are recorded here in [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.10] - 2026-12-08
+
 ### Fixed
 
 - `/gsd:execute-phase` now aliases the native `/gsd-execute-phase` handler, including its task-isolation preflight, session-only default activation and parent-checkout guard, instead of falling through to a skill-only run.
@@ -152,7 +154,8 @@ Related: [PR #53](https://github.com/tchivs/gsd-omp/pull/53), [release PR #54](h
 
 Related: [PR #51](https://github.com/tchivs/gsd-omp/pull/51), [release PR #52](https://github.com/tchivs/gsd-omp/pull/52).
 
-[Unreleased]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.9...HEAD
+[Unreleased]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.10...HEAD
+[1.1.10]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.9...v1.1.10
 [1.1.9]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.8...v1.1.9
 [1.1.8]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.6...v1.1.7
