@@ -102,7 +102,7 @@ The extension remembers each project's `response_language` and explicit boolean 
 
 ## Phase execution and task isolation
 
-`/gsd-execute-phase` dispatches every executor as an OMP native `task` with `isolated: true`. OMP offers that option only while `task.isolation.enabled` is `true` and plan mode is off, so the command checks the task tool's live schema before it starts a run:
+`/gsd-execute-phase` and its alias `/gsd:execute-phase` use the same native handler and dispatch every executor as an OMP native `task` with `isolated: true`. OMP offers that option only while `task.isolation.enabled` is `true` and plan mode is off, so both commands check the task tool's live schema before starting a run:
 
 | Situation | Result |
 |---|---|

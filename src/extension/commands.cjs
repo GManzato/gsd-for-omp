@@ -152,14 +152,16 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeProgress(ctx, input),
   });
 
-  pi.registerCommand('gsd-execute-phase', {
+  const executePhaseCommand = {
     description: 'Choose and execute a GSD phase through OMP native task waves.',
     getArgumentCompletions: phaseCompletions(executablePhaseOptions),
     handler: async (input, ctx) => {
       if (!String(input || '').trim()) return chooseExecutionPhase(ctx);
       return launchNativePhaseExecution(ctx, input);
     },
-  });
+  };
+  pi.registerCommand('gsd-execute-phase', executePhaseCommand);
+  pi.registerCommand('gsd:execute-phase', executePhaseCommand);
 
   pi.registerCommand('gsd-settings', {
     description: 'Configure GSD workflow settings through native OMP questions.',

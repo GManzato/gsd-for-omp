@@ -1093,7 +1093,8 @@ function isolationHost({ provenance, value, planMode = false }) {
   return { pi, registry, setting };
 }
 
-test('execute-phase refuses to start when OMP will not offer isolated tasks', async () => {
+for (const commandName of ['gsd-execute-phase', 'gsd:execute-phase']) {
+test(`${commandName} refuses to start when OMP will not offer isolated tasks`, async () => {
   const root = gsdProjectRoot();
   try {
     for (const [label, options, reason] of [
@@ -1106,7 +1107,7 @@ test('execute-phase refuses to start when OMP will not offer isolated tasks', as
       pi.sendMessage = async (message, delivery) => { sent.push({ message, delivery }); };
       extension(pi, { runtime: 'omp', runtimeRoot: root, settingsRegistry: registry });
       const ctx = { cwd: root };
-      await pi.commands.get('gsd-execute-phase').handler('1', ctx);
+      await pi.commands.get(commandName).handler('1', ctx);
       assert.deepEqual(sent.map(({ message }) => message.customType), ['gsd-execute-isolation-required'], label);
       assert.match(sent[0].message.content, reason, label);
       assert.equal(sent[0].delivery.triggerTurn, false, label);
@@ -1119,14 +1120,14 @@ test('execute-phase refuses to start when OMP will not offer isolated tasks', as
     const sent = [];
     pi.sendMessage = async (message) => { sent.push(message); };
     extension(pi, { runtime: 'omp', runtimeRoot: root });
-    await pi.commands.get('gsd-execute-phase').handler('1 --interactive', { cwd: root });
+    await pi.commands.get(commandName).handler('1 --interactive', { cwd: root });
     assert.equal(sent[0].customType, 'gsd-native-execute-phase', '--interactive needs no isolation');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('execute-phase enables isolation for the session only when nothing configures it', async () => {
+test(`${commandName} enables isolation for the session only when nothing configures it`, async () => {
   const root = gsdProjectRoot();
   try {
     const { pi, registry, setting } = isolationHost({ provenance: 'default', value: false });
@@ -1134,17 +1135,23 @@ test('execute-phase enables isolation for the session only when nothing configur
     const notices = [];
     pi.sendMessage = async (message) => { sent.push(message); };
     extension(pi, { runtime: 'omp', runtimeRoot: root, settingsRegistry: registry });
-    await pi.commands.get('gsd-execute-phase').handler('1', { cwd: root, ui: { notify: (text) => notices.push(text) } });
+    const ctx = { cwd: root, ui: { notify: (text) => notices.push(text) } };
+    await pi.commands.get(commandName).handler('5.2 --wave 2 --gaps-only', ctx);
     assert.equal(setting.overrides, 1);
     assert.equal(setting.value, true);
     assert.equal(sent[0].customType, 'gsd-native-execute-phase');
     assert.match(notices.join('\n'), /Enabled OMP task isolation for this session/);
+    assert.match(sent[0].content, /5\.2 --wave 2 --gaps-only/);
+    const sourceWrite = await pi.events.get('tool_call')({
+      toolName: 'write', input: { path: 'src/a.ts' },
+    }, ctx);
+    assert.equal(sourceWrite.block, true, 'the native execution guard is active');
 
     const planMode = isolationHost({ provenance: 'default', value: false, planMode: true });
     const planSent = [];
     planMode.pi.sendMessage = async (message) => { planSent.push(message); };
     extension(planMode.pi, { runtime: 'omp', runtimeRoot: root, settingsRegistry: planMode.registry });
-    await planMode.pi.commands.get('gsd-execute-phase').handler('1', { cwd: root });
+    await planMode.pi.commands.get(commandName).handler('1', { cwd: root });
     assert.equal(planSent[0].customType, 'gsd-execute-isolation-required');
     assert.equal(planMode.setting.cleared, 1, 'an override that cannot help is withdrawn');
     assert.equal(planMode.setting.value, false);
@@ -1152,6 +1159,7 @@ test('execute-phase enables isolation for the session only when nothing configur
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+}
 
 test('phase guard releases at agent end when the run never dispatched or its last plan failed', async () => {
   const root = gsdProjectRoot();
