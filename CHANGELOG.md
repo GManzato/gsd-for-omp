@@ -4,6 +4,8 @@ All notable changes to `gsd-for-omp` are recorded here in [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.11] - 2026-12-18
+
 ### Fixed
 
 - Restored installation and extension startup with GSD Core 1.25.0 (#17, #19).
@@ -159,7 +161,8 @@ Related: [PR #53](https://github.com/tchivs/gsd-omp/pull/53), [release PR #54](h
 
 Related: [PR #51](https://github.com/tchivs/gsd-omp/pull/51), [release PR #52](https://github.com/tchivs/gsd-omp/pull/52).
 
-[Unreleased]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.10...HEAD
+[Unreleased]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.11...HEAD
+[1.1.11]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.10...v1.1.11
 [1.1.10]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.9...v1.1.10
 [1.1.9]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.8...v1.1.9
 [1.1.8]: https://github.com/GManzato/gsd-for-omp/compare/v1.1.7...v1.1.8
