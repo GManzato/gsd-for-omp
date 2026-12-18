@@ -15,7 +15,7 @@
 
 - Node.js 24 或更高版本
 - 启用原生 ExtensionAPI 的 Oh My Pi
-- GSD Core 1.12.0 或更高版本，作为本包的依赖自动安装
+- GSD Core 1.12.0 或更高版本，作为本包的依赖自动安装。如果旧版插件在 Core 1.25 上报错 `requires a non-empty options.root`，请按[手动更新步骤](docs/GETTING-STARTED.md#upgrade)操作。
 
 ## 安装
 

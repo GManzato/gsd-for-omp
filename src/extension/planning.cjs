@@ -12,7 +12,9 @@ const { escapeRegExp } = require('./util.cjs');
 let corePlanningPaths;
 
 try {
-  ({ planningPaths: corePlanningPaths } = require(path.join(GSD_CORE, 'bin', 'lib', 'planning-workspace.cjs')));
+  const workspace = require(path.join(GSD_CORE, 'bin', 'lib', 'planning-workspace.cjs'));
+  // Core 1.25 moved the directory-based API to planningPathsFrom.
+  corePlanningPaths = workspace.planningPathsFrom ?? workspace.planningPaths;
 } catch {
   corePlanningPaths = null;
 }
