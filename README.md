@@ -15,7 +15,7 @@ This project is third-party software. It is not endorsed, reviewed, or maintaine
 
 - Node.js 24 or newer
 - Oh My Pi with native ExtensionAPI support
-- GSD Core 1.12.0 or newer, installed automatically as a dependency of this package
+- GSD Core 1.12.0 or newer, installed automatically as a dependency of this package. If an older plugin fails with `requires a non-empty options.root` on Core 1.25, follow the [manual update steps](docs/GETTING-STARTED.md#upgrade).
 
 ## Install
 

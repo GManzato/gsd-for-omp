@@ -17,6 +17,11 @@ const Eos = require('../src/eos.cjs');
   assert.deepEqual(binding.negotiation.warnings, []);
 });
 
+test('confines filesystem state reads to the project planning directory', () => {
+  const { state } = Eos.initialize();
+  assert.throws(() => state.read(__filename), /state path must be inside \.planning\//);
+});
+
  test('declares all nine EoS axes from the OMP host contract', () => {
   assert.deepEqual(Object.keys(Eos.OMP_AXES).sort(), [
     'commandSurface', 'dispatch', 'effortSurface', 'embeddingMode', 'hookBus',

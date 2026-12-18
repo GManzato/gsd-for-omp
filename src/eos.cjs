@@ -62,7 +62,7 @@ function initialize() {
     adapter: SDK.createImperativeAdapter({ runtime: 'omp' }),
     model: SDK.createModelAdapter({ modelMode: 'passive' }),
     hooks: SDK.createHookBus({ bus: 'host' }),
-    state: SDK.createStateIO({ io: 'filesystem' }),
+    state: SDK.createStateIO({ io: 'filesystem' }, { root: path.join(process.cwd(), '.planning') }),
   });
   return cached;
 }

@@ -136,7 +136,7 @@ The update command asks the npm registry for the latest `gsd-for-omp` version, i
 gsd-for-omp update
 ```
 
-Restart OMP after a successful update. If the registry cannot be reached, run the steps manually:
+Restart OMP after a successful update. If an older plugin fails to start with `createStateIO: io 'filesystem' requires a non-empty options.root` after GSD Core 1.25 was installed, update the plugin manually and restart OMP. No Core downgrade is needed:
 
 ```bash
 npm install --global gsd-for-omp@latest

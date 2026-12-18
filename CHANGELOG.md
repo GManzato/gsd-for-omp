@@ -4,6 +4,11 @@ All notable changes to `gsd-for-omp` are recorded here in [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- Restored installation and extension startup with GSD Core 1.25.0 (#17, #19).
+- `/gsd-status` now reads the workstream selected by `GSD_WORKSTREAM` on GSD Core 1.25.0.
+
 ## [1.1.10] - 2026-12-08
 
 ### Fixed
