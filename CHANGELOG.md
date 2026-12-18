@@ -4,6 +4,10 @@ All notable changes to `gsd-for-omp` are recorded here in [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- Native phase commands accept `--ws NAME`. Phase pickers follow the active workstream and recognize phase-prefixed context and research files (#14).
+
 ## [1.1.11] - 2026-12-18
 
 ### Fixed

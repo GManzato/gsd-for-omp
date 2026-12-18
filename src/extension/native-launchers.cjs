@@ -52,7 +52,7 @@ const {
   verifiablePhaseOptions,
 } = require('./phases.cjs');
 const { prioritizeRecentPhase, rememberRecentPhase } = require('./planning-store.cjs');
-const { isGsdProject } = require('./planning.cjs');
+const { isGsdProject, resolvedPlanningPaths } = require('./planning.cjs');
 const { parseCommandLine } = require('./util.cjs');
 const { ensureTaskIsolation, taskIsolationMessage } = require('./task-isolation.cjs');
 
@@ -133,7 +133,7 @@ function createNativeLaunchers({ pi, options, agentsDir, cliPath, state }) {
     rememberRecentPhase(ctx.cwd, 'execute', phase);
     await nameNativePhaseSession(ctx, phase, 'execute');
     const projectPath = path.resolve(ctx.cwd);
-    nativePhaseExecutions.set(projectPath, { interactive, dispatched: false });
+    nativePhaseExecutions.set(projectPath, { interactive, dispatched: false, paths: resolvedPlanningPaths(ctx.cwd) });
     try {
       await pi.sendMessage({ customType: 'gsd-native-execute-phase', content: prompt, display: true }, { triggerTurn: true });
     } catch (error) {

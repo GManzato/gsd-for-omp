@@ -41,6 +41,7 @@ In an OMP session, inside a project:
 /gsd-status                         # project summary, context budget, native job state
 /gsd-progress                       # show progress or advance the gated next step
 /gsd-plan-phase 1                   # plan a phase
+/gsd-plan-phase 2 --ws api          # plan phase 2 in the api workstream
 /gsd-execute-phase 1                # execute a phase through OMP native task waves
 /gsd <family> <subcommand> [args]   # call the public gsd-tools CLI directly
 ```

@@ -880,6 +880,89 @@ test('keeps queued native jobs active and tolerates non-array tool content', asy
   }
 });
 
+test('phase launchers preserve --ws and reject ambiguous or unsafe selections before dispatch', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsd-phase-ws-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, '.planning', 'workstreams', 'api'), { recursive: true });
+  const pi = mockPi();
+  const sent = [];
+  pi.sendMessage = async (message, delivery) => sent.push({ ...message, ...delivery });
+  extension(pi, { runtime: 'omp', runtimeRoot: root });
+  const ctx = { cwd: root, ui: { confirm: async () => true } };
+  for (const [command, args] of Object.entries({
+    'plan-phase': '2', 'discuss-phase': '2 --auto', 'execute-phase': '2 --wave 1 --interactive',
+    'verify-work': '2', 'spec-phase': '2', 'ui-phase': '2', 'mvp-phase': '2 --force',
+    'ai-integration-phase': '2', 'validate-phase': '2 --text', 'secure-phase': '2',
+    'ui-review': '2', 'eval-review': '2', 'code-review': '2 --depth=deep', 'add-tests': '2',
+    phase: '--remove 2', autonomous: '--only 2', undo: '--phase 02',
+  })) {
+    await pi.commands.get(`gsd-${command}`).handler(`${args} --ws api`, ctx);
+    const result = sent.pop();
+    assert.equal(result.triggerTurn, true, command);
+    assert.ok(result.content.includes(`${args} --ws api`), command);
+  }
+  for (const input of ['2 --ws', '2 --ws ../bad', '2 --ws api --ws other', '2 --ws=api --ws=api']) {
+    await pi.commands.get('gsd-plan-phase').handler(input, ctx);
+    const result = sent.pop();
+    assert.equal(result.triggerTurn, false);
+    assert.equal(result.customType, 'gsd-workstream-input-error');
+  }
+  await pi.commands.get('gsd:execute-phase').handler('2 --ws api', ctx);
+  assert.match(sent.pop().content, /2 --ws api/);
+  const write = (file) => pi.events.get('tool_call')({ toolName: 'write', input: { path: file } }, ctx);
+  assert.notEqual((await write('.planning/workstreams/api/STATE.md'))?.block, true);
+  assert.equal((await write('.planning/workstreams/other/STATE.md')).block, true);
+});
+
+test('phase pickers use CLI, environment, session then shared workstream without a root roadmap', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsd-picker-ws-'));
+  const { GSD_CORE } = require('../src/extension/engine.cjs');
+  const lib = path.join(GSD_CORE, 'bin', 'lib');
+  const { resolveProjectContext } = require(path.join(lib, 'project-context.cjs'));
+  const { createSessionScopedPointerAdapter } = require(path.join(lib, 'active-workstream-store.cjs'));
+  const old = { GSD_SESSION_KEY: process.env.GSD_SESSION_KEY, GSD_WORKSTREAM: process.env.GSD_WORKSTREAM };
+  t.after(() => {
+    for (const [key, value] of Object.entries(old)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  process.env.GSD_SESSION_KEY = 'picker-test';
+  delete process.env.GSD_WORKSTREAM;
+  for (const [name, number] of Object.entries({ shared: 1, session: 2, env: 3, api: 4 })) {
+    const dir = path.join(root, '.planning', 'workstreams', name);
+    const phase = path.join(dir, 'phases', `0${number}-demo`);
+    fs.mkdirSync(phase, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'ROADMAP.md'), `- [ ] **Phase ${number}: ${name}**\n`);
+    for (const type of ['CONTEXT', 'RESEARCH']) fs.writeFileSync(path.join(phase, `0${number}-${type}.md`), type);
+  }
+  fs.writeFileSync(path.join(root, '.planning', 'active-workstream'), 'shared\n');
+  const pointer = createSessionScopedPointerAdapter(resolveProjectContext(root));
+  t.after(() => pointer.clear());
+  const pi = mockPi();
+  const sent = [];
+  pi.sendMessage = async (message) => sent.push(message.content);
+  extension(pi, { runtime: 'omp', runtimeRoot: root });
+  const plan = pi.commands.get('gsd-plan-phase');
+  const ctx = { cwd: root, hasUI: true, ui: { select: async (_, choices) => choices[0].label } };
+  const completion = () => plan.getArgumentCompletions('', ctx)[0];
+  assert.equal(completion().value, '01');
+  assert.match(completion().description, /CONTEXT ready · RESEARCH ready/);
+  pointer.write('session');
+  await plan.handler('', ctx);
+  assert.match(sent.pop(), /02 --ws session/);
+  process.env.GSD_WORKSTREAM = 'env';
+  assert.equal(completion().value, '03');
+  await Promise.all([plan.handler('--ws api', ctx), plan.handler('', ctx)]);
+  assert.ok(sent.some((prompt) => prompt.includes('04 --ws api')));
+  assert.ok(sent.some((prompt) => prompt.includes('03 --ws env')));
+  await pi.commands.get('gsd-ui-phase').handler('--ws api --auto', ctx);
+  assert.match(sent.pop(), /04 --auto --ws api/);
+  assert.equal(process.env.GSD_WORKSTREAM, 'env');
+  assert.equal(pointer.read(), 'session');
+});
+
 test('status reads the active workstream planning paths', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gsd-for-omp-workstream-'));
   const workstreamPath = path.join(root, '.planning', 'workstreams', 'demo');

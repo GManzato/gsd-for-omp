@@ -16,7 +16,7 @@ const {
   verifiablePhaseOptions,
 } = require('./phases.cjs');
 const { extractCheckpoint, extractNextAction, persistCheckpoint, persistNextAction, readNextAction } = require('./planning-store.cjs');
-const { isGsdProject, stateSnapshot } = require('./planning.cjs');
+const { isGsdProject, phaseScope, resolvePhaseScope, stateSnapshot } = require('./planning.cjs');
 const { nativeTaskRecovery } = require('./task-results.cjs');
 const { parseCommandLine } = require('./util.cjs');
 
@@ -102,12 +102,30 @@ function registerGsdCommands({
   runNativeSessionControl,
   updateStatus,
 }) {
+  function registerPhaseCommand(name, command) {
+    pi.registerCommand(name, {
+      ...command,
+      async handler(input, ctx) {
+        let scope;
+        try {
+          scope = resolvePhaseScope(ctx.cwd, parseCommandLine(input));
+        } catch (error) {
+          const content = usesChinese(ctx.cwd)
+            ? `无法解析工作流。请使用 --ws NAME。${error.message}`
+            : `Cannot resolve workstream. Use --ws NAME. ${error.message}`;
+          return pi.sendMessage({ customType: 'gsd-workstream-input-error', content, display: true }, { triggerTurn: false });
+        }
+        return phaseScope.run(scope, command.handler, scope.args, ctx);
+      },
+    });
+  }
+
   pi.registerCommand('gsd-update', {
     description: 'Update GSD through native OMP preflight and approval gates.',
     handler: async (input, ctx) => launchNativeRiskyCommand(ctx, 'update', input),
   });
 
-  pi.registerCommand('gsd-undo', {
+  registerPhaseCommand('gsd-undo', {
     description: 'Revert GSD commits through native OMP dependency and approval gates.',
     handler: async (input, ctx) => launchNativeRiskyCommand(ctx, 'undo', input),
   });
@@ -137,7 +155,7 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeLifecycle(ctx, 'ship', input),
   });
 
-  pi.registerCommand('gsd-code-review', {
+  registerPhaseCommand('gsd-code-review', {
     description: 'Review a GSD phase through native OMP task dispatch.',
     handler: async (input, ctx) => launchNativeCodeReview(ctx, input),
   });
@@ -156,25 +174,25 @@ function registerGsdCommands({
     description: 'Choose and execute a GSD phase through OMP native task waves.',
     getArgumentCompletions: phaseCompletions(executablePhaseOptions),
     handler: async (input, ctx) => {
-      if (!String(input || '').trim()) return chooseExecutionPhase(ctx);
+      if (!input.length) return chooseExecutionPhase(ctx);
       return launchNativePhaseExecution(ctx, input);
     },
   };
-  pi.registerCommand('gsd-execute-phase', executePhaseCommand);
-  pi.registerCommand('gsd:execute-phase', executePhaseCommand);
+  registerPhaseCommand('gsd-execute-phase', executePhaseCommand);
+  registerPhaseCommand('gsd:execute-phase', executePhaseCommand);
 
   pi.registerCommand('gsd-settings', {
     description: 'Configure GSD workflow settings through native OMP questions.',
     handler: async (input, ctx) => launchNativeSettings(ctx, input),
   });
 
-  pi.registerCommand('gsd-add-tests', {
+  registerPhaseCommand('gsd-add-tests', {
     description: 'Generate phase tests through native OMP approvals.',
     getArgumentCompletions: phaseCompletions(completedPhaseOptions),
     handler: async (input, ctx) => launchNativeAddTests(ctx, input),
   });
 
-  pi.registerCommand('gsd-validate-phase', {
+  registerPhaseCommand('gsd-validate-phase', {
     description: 'Audit Nyquist validation through native OMP controls.',
     getArgumentCompletions: phaseCompletions(completedPhaseOptions),
     handler: async (input, ctx) => {
@@ -184,7 +202,7 @@ function registerGsdCommands({
     },
   });
 
-  pi.registerCommand('gsd-secure-phase', {
+  registerPhaseCommand('gsd-secure-phase', {
     description: 'Verify phase threat mitigations through native OMP controls.',
     getArgumentCompletions: phaseCompletions(completedPhaseOptions),
     handler: async (input, ctx) => {
@@ -204,7 +222,7 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeWorkspace(ctx, input),
   });
 
-  pi.registerCommand('gsd-ui-review', {
+  registerPhaseCommand('gsd-ui-review', {
     description: 'Audit a completed phase UI through native OMP task dispatch.',
     getArgumentCompletions: phaseCompletions(completedPhaseOptions),
     handler: async (input, ctx) => {
@@ -234,13 +252,13 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeAuditFix(ctx, input),
   });
 
-  pi.registerCommand('gsd-mvp-phase', {
+  registerPhaseCommand('gsd-mvp-phase', {
     description: 'Plan a vertical MVP phase through native OMP questions.',
     getArgumentCompletions: phaseCompletions(plannablePhaseOptions),
     handler: async (input, ctx) => launchNativeMvpPhase(ctx, input),
   });
 
-  pi.registerCommand('gsd-eval-review', {
+  registerPhaseCommand('gsd-eval-review', {
     description: 'Audit completed AI phase evaluation coverage through native OMP tasks.',
     getArgumentCompletions: phaseCompletions(completedPhaseOptions),
     handler: async (input, ctx) => {
@@ -250,7 +268,7 @@ function registerGsdCommands({
     },
   });
 
-  pi.registerCommand('gsd-ai-integration-phase', {
+  registerPhaseCommand('gsd-ai-integration-phase', {
     description: 'Create an AI design contract through native OMP tasks.',
     getArgumentCompletions: phaseCompletions(plannablePhaseOptions),
     handler: async (input, ctx) => {
@@ -260,7 +278,7 @@ function registerGsdCommands({
     },
   });
 
-  pi.registerCommand('gsd-phase', {
+  registerPhaseCommand('gsd-phase', {
     description: 'Manage roadmap phases through native OMP controls.',
     handler: async (input, ctx) => launchNativePhaseManagement(ctx, input),
   });
@@ -270,7 +288,7 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeWorkstreams(ctx, input),
   });
 
-  pi.registerCommand('gsd-autonomous', {
+  registerPhaseCommand('gsd-autonomous', {
     description: 'Run remaining milestone phases through native OMP orchestration.',
     handler: async (input, ctx) => launchNativeAutonomous(ctx, input),
   });
@@ -290,13 +308,13 @@ function registerGsdCommands({
     handler: async (input, ctx) => launchNativeFast(ctx, input),
   });
 
-  pi.registerCommand('gsd-spec-phase', {
+  registerPhaseCommand('gsd-spec-phase', {
     description: 'Clarify a GSD phase through native OMP specification questions.',
     getArgumentCompletions: phaseCompletions(discussablePhaseOptions),
     handler: async (input, ctx) => launchNativePhaseSpecification(ctx, input),
   });
 
-  pi.registerCommand('gsd-ui-phase', {
+  registerPhaseCommand('gsd-ui-phase', {
     description: 'Create a GSD UI design contract through native OMP controls.',
     getArgumentCompletions: phaseCompletions(plannablePhaseOptions),
     handler: async (input, ctx) => {
@@ -306,29 +324,29 @@ function registerGsdCommands({
     },
   });
 
-  pi.registerCommand('gsd-discuss-phase', {
+  registerPhaseCommand('gsd-discuss-phase', {
     description: 'Discuss a GSD phase with native OMP question controls.',
     getArgumentCompletions: phaseCompletions(discussablePhaseOptions),
     handler: async (input, ctx) => {
-      if (!String(input || '').trim()) return chooseDiscussionPhase(ctx);
+      if (!input.length) return chooseDiscussionPhase(ctx);
       return launchNativePhaseDiscussion(ctx, input);
     },
   });
 
-  pi.registerCommand('gsd-plan-phase', {
+  registerPhaseCommand('gsd-plan-phase', {
     description: 'Choose and plan a GSD phase with native OMP preflight.',
     getArgumentCompletions: phaseCompletions(plannablePhaseOptions),
     handler: async (input, ctx) => {
-      if (!String(input || '').trim()) return choosePlanningPhase(ctx);
+      if (!input.length) return choosePlanningPhase(ctx);
       return launchNativePhasePlanning(ctx, input);
     },
   });
 
-  pi.registerCommand('gsd-verify-work', {
+  registerPhaseCommand('gsd-verify-work', {
     description: 'Choose and verify a completed GSD phase through native UAT.',
     getArgumentCompletions: phaseCompletions(verifiablePhaseOptions),
     handler: async (input, ctx) => {
-      if (!String(input || '').trim()) return chooseVerificationPhase(ctx);
+      if (!input.length) return chooseVerificationPhase(ctx);
       return launchNativePhaseVerification(ctx, input);
     },
   });

@@ -7,6 +7,7 @@
 const path = require('node:path');
 const { ompExecuteDispatchContract } = require('../projection.cjs');
 const { normalizePhaseId } = require('./phases.cjs');
+const { phaseCommandInput } = require('./planning.cjs');
 const { parseCommandLine } = require('./util.cjs');
 
 function nativeExecutePrompt(input) {
@@ -23,7 +24,7 @@ function nativeExecutePrompt(input) {
     }
   }
 
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD phase execution
 
 Execute GSD phase \`${phaseCommand}\` end-to-end using the execute-phase workflow and its existing safety gates.
@@ -47,9 +48,9 @@ OMP settings contract:
 
 function nativeAddTestsPrompt(input) {
   const tokens = parseCommandLine(input);
-  const [phase, ...instructions] = tokens;
+  const [phase] = tokens;
   if (!/^\d+(?:\.\d+|[a-z]+)?$/i.test(phase || '')) return null;
-  const phaseCommand = [phase, ...instructions].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD test generation
 
 Execute the gsd-add-tests workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -66,7 +67,7 @@ function nativeValidationPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => option !== '--text')) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD Nyquist validation
 
 Execute the gsd-validate-phase workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -83,7 +84,7 @@ function nativeSecurityPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => option !== '--text')) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD security verification
 
 Execute the gsd-secure-phase workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -131,7 +132,7 @@ function nativeUiReviewPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => option !== '--text')) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD UI review
 
 Execute the gsd-ui-review workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -252,7 +253,7 @@ function nativeMvpPhasePrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => !['--force', '--text'].includes(option))) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD MVP phase planning
 
 Execute the gsd-mvp-phase workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -269,7 +270,7 @@ function nativeEvalReviewPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => option !== '--text')) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD evaluation review
 
 Execute the gsd-eval-review workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -286,7 +287,7 @@ function nativeAiIntegrationPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => option !== '--text')) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD AI integration phase
 
 Execute the gsd-ai-integration-phase workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -316,7 +317,7 @@ function nativePhaseManagementPrompt(input) {
   const operation = mode === '--insert' ? 'insert-phase' : mode === '--remove' ? 'remove-phase' : mode === '--edit' ? 'edit-phase' : 'add-phase';
   return `# OMP native GSD phase management
 
-Execute the ${operation} workflow end-to-end for this command input: ${JSON.stringify(tokens.join(' '))}.
+Execute the ${operation} workflow end-to-end for this command input: ${JSON.stringify(phaseCommandInput(tokens))}.
 
 OMP phase-management contract:
 - Read \`skill://gsd-phase\` and the selected workflow before acting. Preserve planning initialization, unique phase-number validation, milestone scope, dependency checks, and all target-workflow confirmation gates.
@@ -363,7 +364,7 @@ function nativeAutonomousPrompt(input) {
   if ([...seen].some((flag) => ['--codex', '--gemini', '--claude', '--opencode', '--ollama', '--lm-studio', '--llama-cpp', '--all', '--max-cycles'].includes(flag)) && !seen.has('--converge') && !seen.has('--cross-ai')) return null;
   return `# OMP native GSD autonomous execution
 
-Execute the gsd-autonomous workflow end-to-end for this command input: ${JSON.stringify(tokens.join(' '))}.
+Execute the gsd-autonomous workflow end-to-end for this command input: ${JSON.stringify(phaseCommandInput(tokens))}.
 
 OMP autonomous contract:
 - Read \`skill://gsd-autonomous\` and the complete workflow before acting. Preserve milestone initialization, convergence feature gate, numeric phase discovery/filtering, deferred-verification skip logic, re-read-after-each-phase behavior, blockers, and stop boundaries.
@@ -405,7 +406,7 @@ function nativeSpecPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => !['--auto', '--text'].includes(option))) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD phase specification
 
 Execute GSD phase specification \`${phaseCommand}\` end-to-end using the gsd-spec-phase workflow and its existing ambiguity, coverage, and commit gates.
@@ -423,7 +424,7 @@ function nativeUiPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => !['--auto', '--text'].includes(option))) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD UI design contract
 
 Execute GSD UI phase \`${phaseCommand}\` end-to-end using the gsd-ui-phase workflow and its existing validation, revision, coverage, state, and commit gates.
@@ -441,7 +442,7 @@ function nativeDiscussPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase) || options.some((option) => !['--all', '--auto', '--chain', '--batch', '--analyze', '--text', '--power', '--assumptions'].includes(option))) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD phase discussion
 
 Execute GSD phase discussion \`${phaseCommand}\` end-to-end using the gsd-discuss-phase workflow and its existing scope gates.
@@ -475,7 +476,7 @@ function nativePlanPrompt(input) {
       return null;
     }
   }
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD phase planning
 
 Execute GSD phase planning \`${phaseCommand}\` end-to-end using the gsd-plan-phase workflow and its existing research, planning, and verification gates.
@@ -492,8 +493,8 @@ OMP interaction contract:
 function nativeVerifyPrompt(input) {
   const tokens = parseCommandLine(input);
   const [phase, ...options] = tokens;
-  if (!normalizePhaseId(phase) || (options.length && (options.length !== 2 || options[0] !== '--ws' || !options[1] || options[1].startsWith('--')))) return null;
-  const phaseCommand = [phase, ...options].join(' ');
+  if (!normalizePhaseId(phase) || options.length) return null;
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD phase verification
 
 Execute GSD phase verification \`${phaseCommand}\` end-to-end using the gsd-verify-work workflow and its existing UAT, diagnosis, fix-planning, and routing gates.
@@ -586,7 +587,8 @@ OMP interaction contract:
 }
 
 function nativeCodeReviewPrompt(input) {
-  const [phase, ...options] = parseCommandLine(input);
+  const tokens = parseCommandLine(input);
+  const [phase, ...options] = tokens;
   if (!normalizePhaseId(phase)) return null;
   for (const option of options) {
     if (['--fix', '--all', '--auto'].includes(option)) continue;
@@ -594,7 +596,7 @@ function nativeCodeReviewPrompt(input) {
     if (/^--files=.+/.test(option)) continue;
     return null;
   }
-  const phaseCommand = [phase, ...options].join(' ');
+  const phaseCommand = phaseCommandInput(tokens);
   return `# OMP native GSD code review
 
 Execute the gsd-code-review workflow end-to-end for this command input: ${JSON.stringify(phaseCommand)}.
@@ -686,7 +688,7 @@ function nativeUndoPrompt(input) {
   if (mode === '--phase' && !/^\d{2}$/.test(value || '')) return null;
   if (mode === '--plan' && !/^\d{2}-\d{2}$/.test(value || '')) return null;
 
-  const commandInput = tokens.join(' ');
+  const commandInput = phaseCommandInput(tokens);
   return `# OMP native GSD undo
 
 Execute the complete gsd-undo workflow for this validated command input: ${JSON.stringify(commandInput)}.

@@ -41,6 +41,7 @@ gsd-for-omp doctor
 /gsd-status                         # 项目摘要、上下文预算、原生任务状态
 /gsd-progress                       # 显示进度，或推进带门控的下一步
 /gsd-plan-phase 1                   # 规划一个阶段
+/gsd-plan-phase 2 --ws api          # 规划 api 工作流中的第 2 阶段
 /gsd-execute-phase 1                # 通过 OMP 原生任务波次执行一个阶段
 /gsd <family> <subcommand> [args]   # 直接调用公共 gsd-tools CLI
 ```
