@@ -116,6 +116,10 @@ The extension registers these native commands and the `gsd_invoke` tool. OMP als
 
 `/gsd-status` is the single user-facing status entry. `Ctrl+Shift+G` (or the `--gsd-status` flag at startup) opens a live overlay; press `e` to edit the pending GSD action in OMP's editor and `Esc` to close it. The `/gsd-update` command updates GSD's own workflows; to update this plugin, use `gsd-for-omp update` from the shell.
 
+### Choosing a workstream
+
+Use `/gsd-plan-phase 2 --ws api` to plan phase 2 in `api`, or `/gsd-plan-phase --ws api` to pick a phase from that workstream's roadmap. Native phase commands use `--ws NAME` first, then `GSD_WORKSTREAM`, then the session selection, then `.planning/active-workstream`. An explicit choice applies only to that command. Phase pickers and completions use the selected roadmap even when there is no root roadmap.
+
 ## OMP compatibility and Goal Mode
 
 The plugin's core integration works on both OMP `17.0.3` and `latest` as exercised by CI. OMP `17.0.3` is the pinned fallback when a newer host introduces an incompatible extension change.

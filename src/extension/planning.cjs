@@ -4,22 +4,43 @@
  * GSD planning-tree paths, project detection, config and STATE.md readers.
  */
 
+const { AsyncLocalStorage } = require('node:async_hooks');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GSD_CORE } = require('./engine.cjs');
 const { escapeRegExp } = require('./util.cjs');
 
-let corePlanningPaths;
+const workspace = require(path.join(GSD_CORE, 'bin', 'lib', 'planning-workspace.cjs'));
+const { resolveActiveWorkstream, peekActiveWorkstream } = require(path.join(GSD_CORE, 'bin', 'lib', 'active-workstream-store.cjs'));
+const { resolveProjectContext } = require(path.join(GSD_CORE, 'bin', 'lib', 'project-context.cjs'));
+const corePlanningPaths = workspace.planningPathsFrom ?? workspace.planningPaths;
 
-try {
-  const workspace = require(path.join(GSD_CORE, 'bin', 'lib', 'planning-workspace.cjs'));
-  // Core 1.25 moved the directory-based API to planningPathsFrom.
-  corePlanningPaths = workspace.planningPathsFrom ?? workspace.planningPaths;
-} catch {
-  corePlanningPaths = null;
+// Keep the picker, its asynchronous selection and the resulting prompt on one
+// workstream without changing process.env or Core's stored session pointer.
+const phaseScope = new AsyncLocalStorage();
+
+function resolvePhaseScope(cwd, tokens) {
+  // Core 1.25 switched the pointer store from a directory to a ProjectContext.
+  const project = workspace.planningPathsFrom ? resolveProjectContext(cwd, { explicit: cwd }) : cwd;
+  let seen = false;
+  for (const token of tokens) {
+    if (token !== '--ws' && !token.startsWith('--ws=')) continue;
+    if (seen) throw new Error('Specify --ws only once.');
+    seen = true;
+  }
+  const { ws, args } = resolveActiveWorkstream(project, tokens, process.env, { getStored: peekActiveWorkstream });
+  return { cwd, ws, args, paths: corePlanningPaths(cwd, ws) };
+}
+
+function phaseCommandInput(tokens) {
+  const ws = phaseScope.getStore()?.ws;
+  const input = tokens.join(' ');
+  return ws ? `${input}${input ? ' ' : ''}--ws ${ws}` : input;
 }
 
 function resolvedPlanningPaths(cwd) {
+  const scope = phaseScope.getStore();
+  if (scope && scope.cwd === cwd) return scope.paths;
   const flat = path.join(cwd, '.planning');
   const fallback = {
     planning: flat,
@@ -29,7 +50,6 @@ function resolvedPlanningPaths(cwd) {
     config: path.join(flat, 'config.json'),
     phases: path.join(flat, 'phases'),
   };
-  if (!corePlanningPaths) return fallback;
   try {
     return { ...fallback, ...corePlanningPaths(cwd) };
   } catch {
@@ -84,8 +104,7 @@ function stateReminder(cwd) {
   return lines.join('\n');
 }
 
-function stateSnapshot(cwd) {
-  const statePath = planningFilePath(cwd, 'state');
+function stateSnapshot(cwd, statePath = planningFilePath(cwd, 'state')) {
   if (!fs.existsSync(statePath)) return null;
 
   let state;
@@ -160,6 +179,9 @@ module.exports = {
   isGsdProject,
   planningFilePath,
   readProjectConfig,
+  phaseCommandInput,
+  phaseScope,
+  resolvePhaseScope,
   resolvedPlanningPaths,
   stateReminder,
   stateSnapshot,

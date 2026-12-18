@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { usesChinese } = require('./localize.cjs');
-const { planningFilePath, resolvedPlanningPaths } = require('./planning.cjs');
+const { phaseScope, planningFilePath, resolvedPlanningPaths, resolvePhaseScope } = require('./planning.cjs');
 const { escapeRegExp } = require('./util.cjs');
 
 const PHASE_ID_PATTERN = /^\d+(?:\.\d+)?$/;
@@ -100,7 +100,16 @@ function phaseArgumentCompletions(argumentPrefix, optionsForCwd, cwd = process.c
 }
 
 function phaseCompletions(optionsForCwd) {
-  return (input, context) => phaseArgumentCompletions(input, optionsForCwd, context?.cwd || process.cwd());
+  return (input, context) => {
+    const cwd = context?.cwd || process.cwd();
+    let scope;
+    try {
+      scope = resolvePhaseScope(cwd, []);
+    } catch {
+      return null;
+    }
+    return phaseScope.run(scope, phaseArgumentCompletions, input, optionsForCwd, cwd);
+  };
 }
 
 function executablePhaseOptions(cwd) {
@@ -135,8 +144,8 @@ function phasePlanningStatus(cwd, phaseValue) {
     const phasePath = path.join(phasesPath, phaseDirectory.name);
     const progress = phaseArtifactProgress(cwd, { phase });
     return {
-      context: fs.existsSync(path.join(phasePath, 'CONTEXT.md')),
-      research: fs.existsSync(path.join(phasePath, 'RESEARCH.md')),
+      context: fs.existsSync(path.join(phasePath, `${phase}-CONTEXT.md`)) || fs.existsSync(path.join(phasePath, 'CONTEXT.md')),
+      research: fs.existsSync(path.join(phasePath, `${phase}-RESEARCH.md`)) || fs.existsSync(path.join(phasePath, 'RESEARCH.md')),
       plans: progress?.plans || 0,
     };
   } catch {

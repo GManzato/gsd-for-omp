@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { resolvedPlanningPaths, stateSnapshot } = require('./planning.cjs');
+const { stateSnapshot } = require('./planning.cjs');
 
 // OMP internal URLs that address settings, session artifacts, agents or jobs, never a checkout file.
 const NON_CHECKOUT_URL = /^(?:cfg|local|agent|proc|artifact|skill|omp|history):\/\//i;
@@ -142,9 +142,8 @@ function hasSymlinkComponent(cwd, target) {
   return false;
 }
 
-function isPlanningPath(filePath, cwd) {
+function isPlanningPath(filePath, cwd, planningRoot) {
   if (typeof filePath !== 'string' || !filePath) return false;
-  const planningRoot = path.resolve(resolvedPlanningPaths(cwd).planning);
   const resolved = path.resolve(cwd, filePath);
   const inside = resolved === planningRoot || resolved.startsWith(`${planningRoot}${path.sep}`);
   return inside && !hasSymlinkComponent(cwd, resolved);
@@ -154,7 +153,7 @@ function isPlanningPath(filePath, cwd) {
  * True for a file in the parent checkout outside the planning directory. Unknown targets and
  * unrecognized URL schemes count as checkout files, so the guard fails closed.
  */
-function isParentCheckoutSource(filePath, cwd) {
+function isParentCheckoutSource(filePath, cwd, planningRoot) {
   if (typeof filePath !== 'string' || !filePath.trim()) return true;
   if (NON_CHECKOUT_URL.test(filePath)) return false;
   if (URL_SCHEME.test(filePath)) return true;
@@ -162,7 +161,7 @@ function isParentCheckoutSource(filePath, cwd) {
   const root = checkoutRoot(cwd);
   // A path outside the checkout can still reach into it through a symlink.
   const inCheckout = isWithin(root, resolved) || isWithin(realTarget(root), realTarget(resolved));
-  return inCheckout && !isPlanningPath(resolved, cwd);
+  return inCheckout && !isPlanningPath(resolved, cwd, planningRoot);
 }
 
 /**
@@ -175,14 +174,15 @@ function createPhaseGuard({ state, nativeTaskActivityCount }) {
     const execution = nativePhaseExecutions.get(path.resolve(cwd));
     if (!execution || execution.interactive) return null;
     const paths = nativeMutationPaths(event);
-    if (!paths || !paths.some((filePath) => isParentCheckoutSource(filePath, cwd))) return null;
+    if (!paths || !paths.some((filePath) => isParentCheckoutSource(filePath, cwd, execution.paths.planning))) return null;
     return 'GSD OMP guard: native phase execution must dispatch an isolated gsd-executor task for repository file changes; do not edit source files in the parent checkout.';
   }
 
   function releaseInactiveNativePhase(cwd) {
     const projectPath = path.resolve(cwd);
-    if (!nativePhaseExecutions.has(projectPath)) return;
-    const status = String(stateSnapshot(cwd)?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const execution = nativePhaseExecutions.get(projectPath);
+    if (!execution) return;
+    const status = String(stateSnapshot(cwd, execution.paths.state)?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     if (status === 'executing' || (status === 'ready_to_execute' && nativeTaskActivityCount(cwd) > 0)) return;
     nativePhaseExecutions.delete(projectPath);
   }

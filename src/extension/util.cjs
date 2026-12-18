@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 
 function parseCommandLine(input) {
+  if (Array.isArray(input)) return input;
   const tokens = String(input || '').match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || [];
   return tokens.map((token) => {
     const first = token[0];
